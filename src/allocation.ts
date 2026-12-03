@@ -14,6 +14,12 @@ type ShiftResults = {
   balance: number;
 };
 
+type AllocationDisplayRecord = {
+  label: string;
+  value: number;
+  barColor: string;
+};
+
 function calculateShiftResults(assignedProducers: number): ShiftResults {
   const production = calculateSuppliesProduced(assignedProducers);
   const consumption = calculateConsumption();
@@ -25,7 +31,7 @@ function calculateShiftResults(assignedProducers: number): ShiftResults {
   };
 }
 
-function renderCrewAssignment(results: ShiftResults) {
+function renderAllocationCanvas(results: ShiftResults) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (let i = 0; i < 6; i++) {
     ctx.fillStyle = i < results.assignedProducers ? "#27766b" : "#c9d2c9";
@@ -37,13 +43,18 @@ function renderCrewAssignment(results: ShiftResults) {
   ctx.fillStyle = "#233e43";
   ctx.font = "14px system-ui";
   ctx.fillText(`Producers: ${results.assignedProducers} / 6`, 18, 76);
-  ctx.fillText(`Production: ${results.production}`, 18, 102);
-  ctx.fillStyle = "#27766b";
-  ctx.fillRect(18, 110, results.production * 14, 20);
-  ctx.fillStyle = "#233e43";
-  ctx.fillText(`Consumption: ${results.consumption}`, 18, 154);
-  ctx.fillStyle = "#a44d23";
-  ctx.fillRect(18, 162, results.consumption * 14, 20);
+
+  const displayRecords: AllocationDisplayRecord[] = [
+    { label: "Production", value: results.production, barColor: "#27766b" },
+    { label: "Consumption", value: results.consumption, barColor: "#a44d23" },
+  ];
+  for (const [index, record] of displayRecords.entries()) {
+    const rowY = 102 + index * 52;
+    ctx.fillStyle = "#233e43";
+    ctx.fillText(`${record.label}: ${record.value}`, 18, rowY);
+    ctx.fillStyle = record.barColor;
+    ctx.fillRect(18, rowY + 8, record.value * 14, 20);
+  }
 }
 
 function renderShiftReadout(results: ShiftResults) {
@@ -55,7 +66,7 @@ function renderShiftReadout(results: ShiftResults) {
 
 function updateDisplay() {
   const results = calculateShiftResults(assignedProducers);
-  renderCrewAssignment(results);
+  renderAllocationCanvas(results);
   renderShiftReadout(results);
 }
 
