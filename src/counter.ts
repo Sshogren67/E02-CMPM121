@@ -11,13 +11,17 @@ const diagnostic = document.querySelector<HTMLParagraphElement>(
 )!;
 const SHIELD_CAPACITY = 10;
 let currentCharge = 0;
-let panel: HTMLParagraphElement | null = null;
 let panelUpdates = 0;
 
 type ShieldSnapshot = {
   currentCharge: number;
   capacity: number;
   missingCharge: number;
+};
+
+type ShieldInspector = {
+  panel: HTMLParagraphElement;
+  listener: EventListener;
 };
 
 class ShieldChangeEvent extends Event {
@@ -27,6 +31,7 @@ class ShieldChangeEvent extends Event {
 }
 
 const shieldChanges = new EventTarget();
+let inspector: ShieldInspector | null = null;
 
 function createShieldSnapshot(currentCharge: number): ShieldSnapshot {
   return {
@@ -34,6 +39,13 @@ function createShieldSnapshot(currentCharge: number): ShieldSnapshot {
     capacity: SHIELD_CAPACITY,
     missingCharge: SHIELD_CAPACITY - currentCharge,
   };
+}
+
+function getShieldSnapshot(event: Event): ShieldSnapshot {
+  if (!(event instanceof ShieldChangeEvent)) {
+    throw new TypeError("Unexpected event dispatched for shield changes.");
+  }
+  return event.snapshot;
 }
 
 function drawMeter(snapshot: ShieldSnapshot) {
@@ -54,20 +66,10 @@ function drawMeter(snapshot: ShieldSnapshot) {
 }
 
 shieldChanges.addEventListener("shieldchange", (event) => {
-  if (!(event instanceof ShieldChangeEvent)) {
-    throw new TypeError("Unexpected event dispatched for shield changes.");
-  }
-  drawMeter(event.snapshot);
+  drawMeter(getShieldSnapshot(event));
 });
 
-function updateStats(snapshot: ShieldSnapshot) {
-  panelUpdates++;
-  diagnostic.textContent = `Inspector deliveries: ${panelUpdates}`;
-  renderStats(snapshot);
-}
-
-function renderStats(snapshot: ShieldSnapshot) {
-  if (!panel) return;
+function renderStats(panel: HTMLParagraphElement, snapshot: ShieldSnapshot) {
   panel.textContent =
     `Shield charge: ${snapshot.currentCharge} · Missing charge: ${snapshot.missingCharge}`;
 }
@@ -78,7 +80,6 @@ function setCharge(nextCharge: number) {
   currentCharge = bounded;
   const snapshot = createShieldSnapshot(currentCharge);
   shieldChanges.dispatchEvent(new ShieldChangeEvent(snapshot));
-  if (panel) updateStats(snapshot);
 }
 
 document.querySelector<HTMLButtonElement>("#counter-less")!.onclick = () => {
@@ -91,15 +92,24 @@ document.querySelector<HTMLButtonElement>("#counter-reset")!.onclick = () => {
   setCharge(0);
 };
 document.querySelector<HTMLButtonElement>("#counter-open")!.onclick = () => {
-  if (panel) return;
-  panel = document.createElement("p");
+  if (inspector) return;
+  const panel = document.createElement("p");
+  const listener: EventListener = (event) => {
+    const snapshot = getShieldSnapshot(event);
+    panelUpdates++;
+    diagnostic.textContent = `Inspector deliveries: ${panelUpdates}`;
+    renderStats(panel, snapshot);
+  };
+  renderStats(panel, createShieldSnapshot(currentCharge));
   host.append(panel);
-  renderStats(createShieldSnapshot(currentCharge));
+  inspector = { panel, listener };
+  shieldChanges.addEventListener("shieldchange", listener);
 };
 document.querySelector<HTMLButtonElement>("#counter-close")!.onclick = () => {
-  if (!panel) return;
-  panel.remove();
-  panel = null;
+  if (!inspector) return;
+  shieldChanges.removeEventListener("shieldchange", inspector.listener);
+  inspector.panel.remove();
+  inspector = null;
 };
 shieldChanges.dispatchEvent(
   new ShieldChangeEvent(createShieldSnapshot(currentCharge)),
