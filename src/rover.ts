@@ -3,15 +3,27 @@ export {};
 const canvas = document.querySelector<HTMLCanvasElement>("#rover-canvas")!;
 const ctx = canvas.getContext("2d")!;
 const readout = document.querySelector<HTMLParagraphElement>("#rover-readout")!;
-const headings = ["North", "East", "South", "West"];
 let x = 2;
 let y = 2;
-let direction = 0;
+let headingIndex = 0;
 
 type Command = {
   label: "Forward" | "Right";
   execute: () => void;
 };
+
+type DirectionRecord = {
+  name: "North" | "East" | "South" | "West";
+  xOffset: number;
+  yOffset: number;
+};
+
+const directions: DirectionRecord[] = [
+  { name: "North", xOffset: 0, yOffset: -1 },
+  { name: "East", xOffset: 1, yOffset: 0 },
+  { name: "South", xOffset: 0, yOffset: 1 },
+  { name: "West", xOffset: -1, yOffset: 0 },
+];
 
 function drawRover() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -23,7 +35,7 @@ function drawRover() {
   }
   ctx.save();
   ctx.translate(38 + x * 56, 38 + y * 56);
-  ctx.rotate(direction * Math.PI / 2);
+  ctx.rotate(headingIndex * Math.PI / 2);
   ctx.fillStyle = "#27766b";
   ctx.beginPath();
   ctx.moveTo(0, -20);
@@ -33,20 +45,23 @@ function drawRover() {
   ctx.fill();
   ctx.restore();
   readout.textContent = `Position: (${x}, ${y}) · Facing: ${
-    headings[direction]
+    directions[headingIndex].name
   }`;
 }
 
+function moveWithinGrid(position: number, offset: number): number {
+  return Math.max(0, Math.min(4, position + offset));
+}
+
 function moveForward() {
-  if (direction === 0) y = Math.max(0, y - 1);
-  if (direction === 1) x = Math.min(4, x + 1);
-  if (direction === 2) y = Math.min(4, y + 1);
-  if (direction === 3) x = Math.max(0, x - 1);
+  const currentDirection = directions[headingIndex];
+  x = moveWithinGrid(x, currentDirection.xOffset);
+  y = moveWithinGrid(y, currentDirection.yOffset);
   drawRover();
 }
 
 function turnRight() {
-  direction = (direction + 1) % 4;
+  headingIndex = (headingIndex + 1) % directions.length;
   drawRover();
 }
 
@@ -72,7 +87,7 @@ document.querySelector<HTMLButtonElement>("#rover-right")!.onclick = () => {
 document.querySelector<HTMLButtonElement>("#rover-reset")!.onclick = () => {
   x = 2;
   y = 2;
-  direction = 0;
+  headingIndex = 0;
   drawRover();
 };
 drawRover();
