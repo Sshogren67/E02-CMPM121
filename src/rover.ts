@@ -3,6 +3,14 @@ export {};
 const canvas = document.querySelector<HTMLCanvasElement>("#rover-canvas")!;
 const ctx = canvas.getContext("2d")!;
 const readout = document.querySelector<HTMLParagraphElement>("#rover-readout")!;
+const pendingCommandList = document.querySelector<HTMLOListElement>(
+  "#rover-pending",
+)!;
+const queueStatus = document.querySelector<HTMLParagraphElement>(
+  "#rover-queue-status",
+)!;
+const runButton = document.querySelector<HTMLButtonElement>("#rover-run")!;
+const clearButton = document.querySelector<HTMLButtonElement>("#rover-clear")!;
 let x = 2;
 let y = 2;
 let headingIndex = 0;
@@ -11,6 +19,8 @@ type Command = {
   label: "Forward" | "Right";
   execute: () => void;
 };
+
+const pendingCommands: Command[] = [];
 
 type DirectionRecord = {
   name: "North" | "East" | "South" | "West";
@@ -69,6 +79,42 @@ function invokeCommand(command: Command) {
   command.execute();
 }
 
+function updateCommandQueueDisplay() {
+  pendingCommandList.replaceChildren();
+  for (const command of pendingCommands) {
+    const listItem = document.createElement("li");
+    listItem.textContent = command.label;
+    pendingCommandList.appendChild(listItem);
+  }
+
+  const queueIsEmpty = pendingCommands.length === 0;
+  runButton.disabled = queueIsEmpty;
+  clearButton.disabled = queueIsEmpty;
+  queueStatus.textContent = queueIsEmpty
+    ? "Empty · no pending commands"
+    : `${pendingCommands.length} command${
+      pendingCommands.length === 1 ? "" : "s"
+    } queued`;
+}
+
+function enqueueCommand(command: Command) {
+  pendingCommands.push(command);
+  updateCommandQueueDisplay();
+}
+
+function runPendingCommands() {
+  for (const command of pendingCommands) {
+    invokeCommand(command);
+  }
+  pendingCommands.length = 0;
+  updateCommandQueueDisplay();
+}
+
+function clearPendingCommands() {
+  pendingCommands.length = 0;
+  updateCommandQueueDisplay();
+}
+
 const forwardCommand: Command = {
   label: "Forward",
   execute: moveForward,
@@ -79,15 +125,19 @@ const rightCommand: Command = {
 };
 
 document.querySelector<HTMLButtonElement>("#rover-forward")!.onclick = () => {
-  invokeCommand(forwardCommand);
+  enqueueCommand(forwardCommand);
 };
 document.querySelector<HTMLButtonElement>("#rover-right")!.onclick = () => {
-  invokeCommand(rightCommand);
+  enqueueCommand(rightCommand);
 };
 document.querySelector<HTMLButtonElement>("#rover-reset")!.onclick = () => {
   x = 2;
   y = 2;
   headingIndex = 0;
+  clearPendingCommands();
   drawRover();
 };
+runButton.onclick = runPendingCommands;
+clearButton.onclick = clearPendingCommands;
+updateCommandQueueDisplay();
 drawRover();
