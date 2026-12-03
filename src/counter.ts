@@ -20,6 +20,14 @@ type ShieldSnapshot = {
   missingCharge: number;
 };
 
+class ShieldChangeEvent extends Event {
+  constructor(readonly snapshot: ShieldSnapshot) {
+    super("shieldchange");
+  }
+}
+
+const shieldChanges = new EventTarget();
+
 function createShieldSnapshot(currentCharge: number): ShieldSnapshot {
   return {
     currentCharge,
@@ -45,6 +53,13 @@ function drawMeter(snapshot: ShieldSnapshot) {
     `Shield charge: ${snapshot.currentCharge} / ${snapshot.capacity}`;
 }
 
+shieldChanges.addEventListener("shieldchange", (event) => {
+  if (!(event instanceof ShieldChangeEvent)) {
+    throw new TypeError("Unexpected event dispatched for shield changes.");
+  }
+  drawMeter(event.snapshot);
+});
+
 function updateStats(snapshot: ShieldSnapshot) {
   panelUpdates++;
   diagnostic.textContent = `Inspector deliveries: ${panelUpdates}`;
@@ -62,7 +77,7 @@ function setCharge(nextCharge: number) {
   if (bounded === currentCharge) return;
   currentCharge = bounded;
   const snapshot = createShieldSnapshot(currentCharge);
-  drawMeter(snapshot);
+  shieldChanges.dispatchEvent(new ShieldChangeEvent(snapshot));
   if (panel) updateStats(snapshot);
 }
 
@@ -86,4 +101,6 @@ document.querySelector<HTMLButtonElement>("#counter-close")!.onclick = () => {
   panel.remove();
   panel = null;
 };
-drawMeter(createShieldSnapshot(currentCharge));
+shieldChanges.dispatchEvent(
+  new ShieldChangeEvent(createShieldSnapshot(currentCharge)),
+);
